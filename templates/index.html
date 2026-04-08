@@ -4,14 +4,14 @@
     <meta charset="UTF-8">
     <title>LockGo</title>
     <link rel="stylesheet" href="/static/style.css">
-    <script src="https://dapi.kakao.com/v2/maps/sdk.js?appkey=f9d4669510de1e6977d94f218d7b1551"></script>
+    <script src="https://dapi.kakao.com/v2/maps/sdk.js?appkey=여기에_카카오_자바스크립트_키"></script>
 </head>
 <body>
 <div class="page">
     <header class="topbar">
         <div>
             <h1>LockGo</h1>
-            <p>서울역 · 용산역 주변 공영 물품보관함 예약·선결제·원격이용 데모</p>
+            <p>서울역 · 용산역 주변 공영 물품보관함 예약 · 사전정산 · 원격이용 데모</p>
         </div>
         <div class="top-badge">시연 가능한 데모 버전</div>
     </header>
@@ -37,7 +37,7 @@
             </div>
 
             <div class="panel-block">
-                <h3>결제 및 이용</h3>
+                <h3>사전정산 및 이용</h3>
 
                 <label class="form-label" for="timeSelect">이용 시간 선택</label>
                 <select id="timeSelect" class="form-select">
@@ -55,11 +55,11 @@
                 </select>
 
                 <div class="price-box">
-                    예상 결제 금액
+                    예상 정산 금액
                     <div id="price-text">1,000원</div>
                 </div>
 
-                <button id="pay-btn" class="action-btn secondary-btn" disabled>선결제</button>
+                <button id="pay-btn" class="action-btn secondary-btn" disabled>물건 찾기 전 사전정산</button>
                 <button id="open-btn" class="action-btn" disabled>원격 열기</button>
                 <button id="close-btn" class="action-btn dark-btn" disabled>사용 종료 및 닫기</button>
 

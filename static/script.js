@@ -7,7 +7,7 @@ let countdown = 600;
 let countdownTimer = null;
 
 function formatNumber(num) {
-    return Number(num).toLocaleString("ko-KR");
+    return num.toLocaleString("ko-KR");
 }
 
 function formatTime(seconds) {
@@ -51,7 +51,7 @@ function resetFlow(keepSelection = true) {
     countdownTimer = null;
 
     document.getElementById("reserve-status").innerText = keepSelection && selectedLocker
-        ? "선택된 보관함이 있습니다. 예약을 진행할 수 있습니다."
+        ? "선택된 보관함이 있습니다. 예약 버튼을 눌러 진행할 수 있습니다."
         : "아직 예약된 보관함이 없습니다.";
 
     document.getElementById("usage-status").innerText = "현재 상태: 대기";
@@ -122,14 +122,17 @@ function payLocker() {
     isPaid = true;
 
     document.getElementById("usage-status").innerText =
-        `현재 상태: 선결제 완료 (${formatNumber(total)}원)`;
+        `현재 상태: 사전정산 완료 (${formatNumber(total)}원)`;
+
+    document.getElementById("reserve-status").innerHTML =
+        `<strong>${selectedLocker.name}</strong> 물건 찾기 전 사전정산이 완료되었습니다.`;
 
     updateButtons();
 }
 
 function openLocker() {
     if (!selectedLocker || !isReserved || !isPaid) {
-        alert("예약과 선결제를 먼저 완료해주세요.");
+        alert("예약과 사전정산을 먼저 완료해주세요.");
         return;
     }
 
