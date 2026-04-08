@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <title>LockGo</title>
+    <link rel="stylesheet" href="/static/style.css">
+    <script src="https://dapi.kakao.com/v2/maps/sdk.js?appkey=f9d4669510de1e6977d94f218d7b1551"></script>
+</head>
+<body>
+<div class="page">
+    <header class="topbar">
+        <div>
+            <h1>LockGo</h1>
+            <p>서울역 · 용산역 주변 공영 물품보관함 예약·선결제·원격이용 데모</p>
+        </div>
+        <div class="top-badge">시연 가능한 데모 버전</div>
+    </header>
+
+    <main class="layout">
+        <section class="map-wrap">
+            <div id="map"></div>
+        </section>
+
+        <aside class="detail-wrap">
+            <h2>보관함 정보</h2>
+
+            <div id="locker-detail">
+                <p class="empty-text">지도에서 핀을 클릭하면 보관함 정보가 표시됩니다.</p>
+            </div>
+
+            <div class="panel-block">
+                <h3>예약 상태</h3>
+                <p id="reserve-status">아직 예약된 보관함이 없습니다.</p>
+                <div id="countdown-box" class="countdown-box hidden">
+                    예약 유지 시간 <span id="countdown-text">10:00</span>
+                </div>
+            </div>
+
+            <div class="panel-block">
+                <h3>결제 및 이용</h3>
+
+                <label class="form-label" for="timeSelect">이용 시간 선택</label>
+                <select id="timeSelect" class="form-select">
+                    <option value="1">1시간</option>
+                    <option value="2">2시간</option>
+                    <option value="3">3시간</option>
+                    <option value="4">4시간</option>
+                </select>
+
+                <label class="form-label" for="sizeSelect">보관함 크기 선택</label>
+                <select id="sizeSelect" class="form-select">
+                    <option value="small">소형</option>
+                    <option value="medium">중형</option>
+                    <option value="large">대형</option>
+                </select>
+
+                <div class="price-box">
+                    예상 결제 금액
+                    <div id="price-text">1,000원</div>
+                </div>
+
+                <button id="pay-btn" class="action-btn secondary-btn" disabled>선결제</button>
+                <button id="open-btn" class="action-btn" disabled>원격 열기</button>
+                <button id="close-btn" class="action-btn dark-btn" disabled>사용 종료 및 닫기</button>
+
+                <div id="usage-status" class="usage-status">현재 상태: 대기</div>
+            </div>
+        </aside>
+    </main>
+</div>
+
+<script src="/static/script.js"></script>
+</body>
+</html>
