@@ -29,7 +29,17 @@
             </div>
 
             <div class="panel-block">
-                <h3>예약 상태</h3>
+                <h3>예약 기능</h3>
+
+                <label class="form-label" for="reserveSizeSelect">예약할 보관함 크기</label>
+                <select id="reserveSizeSelect" class="form-select">
+                    <option value="small">소형</option>
+                    <option value="medium">중형</option>
+                    <option value="large">대형</option>
+                </select>
+
+                <button id="reserve-btn" class="action-btn" disabled>예약하기</button>
+
                 <p id="reserve-status">아직 예약된 보관함이 없습니다.</p>
                 <div id="countdown-box" class="countdown-box hidden">
                     예약 유지 시간 <span id="countdown-text">10:00</span>
@@ -37,7 +47,7 @@
             </div>
 
             <div class="panel-block">
-                <h3>사전정산 및 이용</h3>
+                <h3>정산 기능</h3>
 
                 <label class="form-label" for="timeSelect">이용 시간 선택</label>
                 <select id="timeSelect" class="form-select">
@@ -47,7 +57,7 @@
                     <option value="4">4시간</option>
                 </select>
 
-                <label class="form-label" for="sizeSelect">보관함 크기 선택</label>
+                <label class="form-label" for="sizeSelect">정산할 보관함 크기</label>
                 <select id="sizeSelect" class="form-select">
                     <option value="small">소형</option>
                     <option value="medium">중형</option>

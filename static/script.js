@@ -1,13 +1,15 @@
 let map;
 let selectedLocker = null;
+
 let isReserved = false;
 let isPaid = false;
 let isOpened = false;
+
 let countdown = 600;
 let countdownTimer = null;
 
 function formatNumber(num) {
-    return num.toLocaleString("ko-KR");
+    return Number(num).toLocaleString("ko-KR");
 }
 
 function formatTime(seconds) {
@@ -31,34 +33,44 @@ function calculatePrice() {
     return total;
 }
 
+function getAvailableBySize(locker, size) {
+    if (size === "small") return locker.small_available || 0;
+    if (size === "medium") return locker.medium_available || 0;
+    if (size === "large") return locker.large_available || 0;
+    return 0;
+}
+
 function updateButtons() {
+    const reserveBtn = document.getElementById("reserve-btn");
     const payBtn = document.getElementById("pay-btn");
     const openBtn = document.getElementById("open-btn");
     const closeBtn = document.getElementById("close-btn");
 
-    payBtn.disabled = !(selectedLocker && isReserved && !isPaid);
-    openBtn.disabled = !(selectedLocker && isReserved && isPaid && !isOpened);
-    closeBtn.disabled = !(selectedLocker && isOpened);
+    reserveBtn.disabled = !selectedLocker;
+    payBtn.disabled = !selectedLocker || isPaid;
+    openBtn.disabled = !selectedLocker || !isPaid || isOpened;
+    closeBtn.disabled = !selectedLocker || !isOpened;
 }
 
-function resetFlow(keepSelection = true) {
+function resetReserveOnly() {
     isReserved = false;
-    isPaid = false;
-    isOpened = false;
     countdown = 600;
 
     clearInterval(countdownTimer);
     countdownTimer = null;
 
-    document.getElementById("reserve-status").innerText = keepSelection && selectedLocker
-        ? "선택된 보관함이 있습니다. 예약 버튼을 눌러 진행할 수 있습니다."
+    document.getElementById("reserve-status").innerText = selectedLocker
+        ? "선택된 보관함이 있습니다. 크기를 고른 뒤 예약할 수 있습니다."
         : "아직 예약된 보관함이 없습니다.";
 
-    document.getElementById("usage-status").innerText = "현재 상태: 대기";
     document.getElementById("countdown-box").classList.add("hidden");
     document.getElementById("countdown-text").innerText = "10:00";
+}
 
-    updateButtons();
+function resetPaymentOnly() {
+    isPaid = false;
+    isOpened = false;
+    document.getElementById("usage-status").innerText = "현재 상태: 대기";
 }
 
 function startCountdown() {
@@ -71,19 +83,15 @@ function startCountdown() {
     clearInterval(countdownTimer);
 
     countdownTimer = setInterval(() => {
-        if (isOpened) return;
-
         countdown -= 1;
         countdownText.innerText = formatTime(countdown);
 
         if (countdown <= 0) {
             clearInterval(countdownTimer);
+            countdownTimer = null;
             isReserved = false;
-            isPaid = false;
             document.getElementById("reserve-status").innerText = "예약 시간이 만료되어 자동 해제되었습니다.";
-            document.getElementById("usage-status").innerText = "현재 상태: 예약 만료";
             countdownBox.classList.add("hidden");
-            updateButtons();
         }
     }, 1000);
 }
@@ -94,27 +102,28 @@ function reserveLocker() {
         return;
     }
 
-    if (!selectedLocker.reservable) {
-        alert("현재 이 보관함은 예약할 수 없습니다.");
+    const size = document.getElementById("reserveSizeSelect").value;
+    const available = getAvailableBySize(selectedLocker, size);
+
+    if (available <= 0) {
+        alert("선택한 크기의 빈 보관함이 없어 예약할 수 없습니다.");
         return;
     }
 
     isReserved = true;
-    isPaid = false;
-    isOpened = false;
     countdown = 600;
 
-    document.getElementById("reserve-status").innerHTML =
-        `<strong>${selectedLocker.name}</strong> 예약이 완료되었습니다. 10분 동안 예약이 유지됩니다.`;
+    const sizeText = size === "small" ? "소형" : size === "medium" ? "중형" : "대형";
 
-    document.getElementById("usage-status").innerText = "현재 상태: 예약 완료";
+    document.getElementById("reserve-status").innerHTML =
+        `<strong>${selectedLocker.name}</strong>의 <strong>${sizeText}</strong> 보관함 예약이 완료되었습니다. 10분 동안 예약이 유지됩니다.`;
+
     startCountdown();
-    updateButtons();
 }
 
 function payLocker() {
-    if (!selectedLocker || !isReserved) {
-        alert("먼저 예약을 진행해주세요.");
+    if (!selectedLocker) {
+        alert("먼저 지도에서 보관함을 선택해주세요.");
         return;
     }
 
@@ -124,20 +133,17 @@ function payLocker() {
     document.getElementById("usage-status").innerText =
         `현재 상태: 사전정산 완료 (${formatNumber(total)}원)`;
 
-    document.getElementById("reserve-status").innerHTML =
-        `<strong>${selectedLocker.name}</strong> 물건 찾기 전 사전정산이 완료되었습니다.`;
-
     updateButtons();
 }
 
 function openLocker() {
-    if (!selectedLocker || !isReserved || !isPaid) {
-        alert("예약과 사전정산을 먼저 완료해주세요.");
+    if (!selectedLocker || !isPaid) {
+        alert("먼저 사전정산을 진행해주세요.");
         return;
     }
 
     isOpened = true;
-    document.getElementById("usage-status").innerText = "현재 상태: 보관함 열림 (사용 중)";
+    document.getElementById("usage-status").innerText = "현재 상태: 원격 열기 완료";
     updateButtons();
 }
 
@@ -148,16 +154,9 @@ function closeLocker() {
     }
 
     isOpened = false;
-    isReserved = false;
     isPaid = false;
 
-    clearInterval(countdownTimer);
-    countdownTimer = null;
-
-    document.getElementById("reserve-status").innerText = "사용이 종료되었고 보관함이 닫혔습니다.";
     document.getElementById("usage-status").innerText = "현재 상태: 사용 종료 및 닫힘";
-    document.getElementById("countdown-box").classList.add("hidden");
-
     updateButtons();
 }
 
@@ -177,10 +176,11 @@ function createMarkerImage(availableCount) {
 function renderLockerDetail(locker) {
     const detailBox = document.getElementById("locker-detail");
     const reservableClass = locker.reservable ? "status-yes" : "status-no";
-    const reservableText = locker.reservable ? "예약 가능" : "예약 불가";
+    const reservableText = locker.reservable ? "이용 가능" : "이용 불가";
 
     selectedLocker = locker;
-    resetFlow(true);
+    resetReserveOnly();
+    resetPaymentOnly();
 
     detailBox.innerHTML = `
         <div class="detail-title">${locker.name}</div>
@@ -211,7 +211,7 @@ function renderLockerDetail(locker) {
         </div>
 
         <div class="info-box">
-            <strong>예약 상태</strong><br>
+            <strong>이용 가능 여부</strong><br>
             <span class="${reservableClass}">${reservableText}</span>
         </div>
 
@@ -229,10 +229,6 @@ function renderLockerDetail(locker) {
             <strong>이용 방법</strong><br>
             ${locker.usage_info || "정보 없음"}
         </div>
-
-        <button class="action-btn" ${locker.reservable ? "" : "disabled"} onclick="reserveLocker()">
-            ${locker.reservable ? "이 보관함 예약하기" : "현재 예약 불가"}
-        </button>
     `;
 
     calculatePrice();
@@ -281,8 +277,8 @@ function initMap() {
                             <strong>${locker.name}</strong><br>
                             사용 가능: ${locker.available_count}개 / 전체: ${locker.total_count}개<br>
                             ${locker.reservable
-                                ? '<span style="color:#059669;font-weight:bold;">예약 가능</span>'
-                                : '<span style="color:#dc2626;font-weight:bold;">예약 불가</span>'}
+                                ? '<span style="color:#059669;font-weight:bold;">이용 가능</span>'
+                                : '<span style="color:#dc2626;font-weight:bold;">이용 불가</span>'}
                         </div>
                     `
                 });
@@ -306,6 +302,7 @@ function initMap() {
                 `<p>데이터를 불러오지 못했습니다.<br>${error}</p>`;
         });
 
+    document.getElementById("reserve-btn").addEventListener("click", reserveLocker);
     document.getElementById("timeSelect").addEventListener("change", calculatePrice);
     document.getElementById("sizeSelect").addEventListener("change", calculatePrice);
     document.getElementById("pay-btn").addEventListener("click", payLocker);
