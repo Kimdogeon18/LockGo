@@ -39,10 +39,15 @@
                 </select>
 
                 <button id="reserve-btn" class="action-btn" disabled>예약하기</button>
+                <button id="extend-btn" class="action-btn secondary-btn" disabled>예약 연장하기</button>
+                <button id="cancel-reserve-btn" class="action-btn dark-btn" disabled>예약 취소하기</button>
 
                 <p id="reserve-status">아직 예약된 보관함이 없습니다.</p>
                 <div id="countdown-box" class="countdown-box hidden">
                     예약 유지 시간 <span id="countdown-text">10:00</span>
+                </div>
+                <div id="reserve-limit-text" class="small-text">
+                    예약은 기본 10분이며 최대 20분까지만 가능합니다.
                 </div>
             </div>
 

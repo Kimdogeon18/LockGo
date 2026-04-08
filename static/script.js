@@ -7,6 +7,8 @@ let isOpened = false;
 
 let countdown = 600;
 let countdownTimer = null;
+let reservedSize = null;
+let reserveMaxSeconds = 1200;
 
 function formatNumber(num) {
     return Number(num).toLocaleString("ko-KR");
@@ -40,13 +42,25 @@ function getAvailableBySize(locker, size) {
     return 0;
 }
 
+function sizeToKorean(size) {
+    if (size === "small") return "소형";
+    if (size === "medium") return "중형";
+    if (size === "large") return "대형";
+    return "";
+}
+
 function updateButtons() {
     const reserveBtn = document.getElementById("reserve-btn");
+    const extendBtn = document.getElementById("extend-btn");
+    const cancelReserveBtn = document.getElementById("cancel-reserve-btn");
     const payBtn = document.getElementById("pay-btn");
     const openBtn = document.getElementById("open-btn");
     const closeBtn = document.getElementById("close-btn");
 
-    reserveBtn.disabled = !selectedLocker;
+    reserveBtn.disabled = !selectedLocker || isReserved;
+    extendBtn.disabled = !isReserved || countdown >= reserveMaxSeconds;
+    cancelReserveBtn.disabled = !isReserved;
+
     payBtn.disabled = !selectedLocker || isPaid;
     openBtn.disabled = !selectedLocker || !isPaid || isOpened;
     closeBtn.disabled = !selectedLocker || !isOpened;
@@ -55,6 +69,7 @@ function updateButtons() {
 function resetReserveOnly() {
     isReserved = false;
     countdown = 600;
+    reservedSize = null;
 
     clearInterval(countdownTimer);
     countdownTimer = null;
@@ -65,6 +80,8 @@ function resetReserveOnly() {
 
     document.getElementById("countdown-box").classList.add("hidden");
     document.getElementById("countdown-text").innerText = "10:00";
+
+    updateButtons();
 }
 
 function resetPaymentOnly() {
@@ -90,8 +107,10 @@ function startCountdown() {
             clearInterval(countdownTimer);
             countdownTimer = null;
             isReserved = false;
+            reservedSize = null;
             document.getElementById("reserve-status").innerText = "예약 시간이 만료되어 자동 해제되었습니다.";
             countdownBox.classList.add("hidden");
+            updateButtons();
         }
     }, 1000);
 }
@@ -112,13 +131,57 @@ function reserveLocker() {
 
     isReserved = true;
     countdown = 600;
-
-    const sizeText = size === "small" ? "소형" : size === "medium" ? "중형" : "대형";
+    reservedSize = size;
 
     document.getElementById("reserve-status").innerHTML =
-        `<strong>${selectedLocker.name}</strong>의 <strong>${sizeText}</strong> 보관함 예약이 완료되었습니다. 10분 동안 예약이 유지됩니다.`;
+        `<strong>${selectedLocker.name}</strong>의 <strong>${sizeToKorean(size)}</strong> 보관함 예약이 완료되었습니다. 현재 예약 시간은 10분이며 최대 20분까지만 가능합니다.`;
 
     startCountdown();
+    updateButtons();
+}
+
+function extendReservation() {
+    if (!isReserved) {
+        alert("현재 예약된 보관함이 없습니다.");
+        return;
+    }
+
+    if (countdown >= reserveMaxSeconds) {
+        alert("예약은 최대 20분까지만 가능합니다.");
+        return;
+    }
+
+    countdown += 600;
+
+    if (countdown > reserveMaxSeconds) {
+        countdown = reserveMaxSeconds;
+    }
+
+    document.getElementById("reserve-status").innerHTML =
+        `<strong>${selectedLocker.name}</strong>의 <strong>${sizeToKorean(reservedSize)}</strong> 예약이 연장되었습니다. 현재 최대 ${Math.floor(countdown / 60)}분까지 유지됩니다.`;
+
+    document.getElementById("countdown-text").innerText = formatTime(countdown);
+    updateButtons();
+}
+
+function cancelReservation() {
+    if (!isReserved) {
+        alert("취소할 예약이 없습니다.");
+        return;
+    }
+
+    clearInterval(countdownTimer);
+    countdownTimer = null;
+
+    isReserved = false;
+    reservedSize = null;
+    countdown = 600;
+
+    document.getElementById("reserve-status").innerText = "예약이 취소되었습니다.";
+    document.getElementById("countdown-box").classList.add("hidden");
+    document.getElementById("countdown-text").innerText = "10:00";
+
+    updateButtons();
 }
 
 function payLocker() {
@@ -303,6 +366,9 @@ function initMap() {
         });
 
     document.getElementById("reserve-btn").addEventListener("click", reserveLocker);
+    document.getElementById("extend-btn").addEventListener("click", extendReservation);
+    document.getElementById("cancel-reserve-btn").addEventListener("click", cancelReservation);
+
     document.getElementById("timeSelect").addEventListener("change", calculatePrice);
     document.getElementById("sizeSelect").addEventListener("change", calculatePrice);
     document.getElementById("pay-btn").addEventListener("click", payLocker);
