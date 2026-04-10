@@ -3,87 +3,641 @@
 <head>
     <meta charset="UTF-8">
     <title>LockGo</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <script src="https://dapi.kakao.com/v2/maps/sdk.js?appkey=카카오API키"></script>
     <link rel="stylesheet" href="/static/style.css">
-    <script src="https://dapi.kakao.com/v2/maps/sdk.js?appkey=여기에_카카오_자바스크립트_키"></script>
 </head>
 <body>
 <div class="page">
     <header class="topbar">
-        <div>
-            <h1>LockGo</h1>
-            <p>서울역 · 용산역 주변 공영 물품보관함 예약 · 사전정산 · 원격이용 데모</p>
-        </div>
-        <div class="top-badge">시연 가능한 데모 버전</div>
+        <h1>LockGo</h1>
+        <p>실시간 공영 물품보관함 조회 서비스</p>
     </header>
 
-    <main class="layout">
-        <section class="map-wrap">
-            <div id="map"></div>
-        </section>
+    <section class="controls">
+        <div class="control-box">
+            <label for="sizeSelect">기본 선택 크기</label>
+            <select id="sizeSelect">
+                <option value="small">소형</option>
+                <option value="medium">중형</option>
+                <option value="large">대형</option>
+            </select>
+        </div>
 
-        <aside class="detail-wrap">
-            <h2>보관함 정보</h2>
+        <div class="control-box">
+            <button id="findMeBtn">내 위치 찾기</button>
+            <button id="reloadBtn">새로고침</button>
+        </div>
+    </section>
 
-            <div id="locker-detail">
-                <p class="empty-text">지도에서 핀을 클릭하면 보관함 정보가 표시됩니다.</p>
-            </div>
+    <section class="main-layout">
+        <div id="map"></div>
 
-            <div class="panel-block">
-                <h3>예약 기능</h3>
-
-                <label class="form-label" for="reserveSizeSelect">예약할 보관함 크기</label>
-                <select id="reserveSizeSelect" class="form-select">
-                    <option value="small">소형</option>
-                    <option value="medium">중형</option>
-                    <option value="large">대형</option>
-                </select>
-
-                <button id="reserve-btn" class="action-btn" disabled>예약하기</button>
-                <button id="extend-btn" class="action-btn secondary-btn" disabled>예약 연장하기</button>
-                <button id="cancel-reserve-btn" class="action-btn dark-btn" disabled>예약 취소하기</button>
-
-                <p id="reserve-status">아직 예약된 보관함이 없습니다.</p>
-                <div id="countdown-box" class="countdown-box hidden">
-                    예약 유지 시간 <span id="countdown-text">10:00</span>
-                </div>
-                <div id="reserve-limit-text" class="small-text">
-                    예약은 기본 10분이며 최대 20분까지만 가능합니다.
-                </div>
-            </div>
-
-            <div class="panel-block">
-                <h3>정산 기능</h3>
-
-                <label class="form-label" for="timeSelect">이용 시간 선택</label>
-                <select id="timeSelect" class="form-select">
-                    <option value="1">1시간</option>
-                    <option value="2">2시간</option>
-                    <option value="3">3시간</option>
-                    <option value="4">4시간</option>
-                </select>
-
-                <label class="form-label" for="sizeSelect">정산할 보관함 크기</label>
-                <select id="sizeSelect" class="form-select">
-                    <option value="small">소형</option>
-                    <option value="medium">중형</option>
-                    <option value="large">대형</option>
-                </select>
-
-                <div class="price-box">
-                    예상 정산 금액
-                    <div id="price-text">1,000원</div>
-                </div>
-
-                <button id="pay-btn" class="action-btn secondary-btn" disabled>물건 찾기 전 사전정산</button>
-                <button id="open-btn" class="action-btn" disabled>원격 열기</button>
-                <button id="close-btn" class="action-btn dark-btn" disabled>사용 종료 및 닫기</button>
-
-                <div id="usage-status" class="usage-status">현재 상태: 대기</div>
+        <aside class="side-panel">
+            <div class="panel-card">
+                <h2>보관함 상세</h2>
+                <div id="detailBox">지도에서 보관함 핑을 눌러주세요.</div>
             </div>
         </aside>
-    </main>
+    </section>
 </div>
 
-<script src="/static/script.js"></script>
+<script>
+let map;
+let lockerData = [];
+let markers = [];
+let infoWindows = [];
+let selectedLocker = null;
+let userMarker = null;
+let userCircle = null;
+let stateTimer = null;
+
+function initMap() {
+    const container = document.getElementById("map");
+    const options = {
+        center: new kakao.maps.LatLng(36.5, 127.8),
+        level: 13
+    };
+
+    map = new kakao.maps.Map(container, options);
+    loadLockers();
+}
+
+async function loadLockers() {
+    try {
+        const response = await fetch("/api/lockers");
+        const data = await response.json();
+
+        if (data.error) {
+            alert(data.error);
+            return;
+        }
+
+        lockerData = data.filter(item =>
+            Number(item.lat) !== 0 && Number(item.lng) !== 0
+        );
+
+        renderMarkers(lockerData);
+
+        if (selectedLocker) {
+            const updated = lockerData.find(item => String(item.id) === String(selectedLocker.id));
+            if (updated) {
+                selectedLocker = updated;
+                renderDetail(updated);
+            }
+        }
+    } catch (error) {
+        console.error(error);
+        alert("보관함 데이터를 불러오지 못했습니다.");
+    }
+}
+
+function clearMarkers() {
+    markers.forEach(marker => marker.setMap(null));
+    infoWindows.forEach(iw => iw.close());
+    markers = [];
+    infoWindows = [];
+}
+
+function getMarkerImageByColor(color) {
+    let imageSrc = "https://t1.daumcdn.net/localimg/localimages/07/mapapidoc/marker_red.png";
+
+    if (color === "green") {
+        imageSrc = "https://t1.daumcdn.net/localimg/localimages/07/mapapidoc/markerStar.png";
+    } else if (color === "orange") {
+        imageSrc = "https://t1.daumcdn.net/localimg/localimages/07/mapapidoc/marker_red.png";
+    } else if (color === "red") {
+        imageSrc = "https://t1.daumcdn.net/localimg/localimages/07/mapapidoc/marker_red.png";
+    }
+
+    return new kakao.maps.MarkerImage(imageSrc, new kakao.maps.Size(24, 35));
+}
+
+function renderMarkers(lockers) {
+    clearMarkers();
+
+    if (!lockers || lockers.length === 0) {
+        document.getElementById("detailBox").innerHTML = `
+            <div class="locker-card">
+                <p>표시할 보관함이 없습니다.</p>
+            </div>
+        `;
+        return;
+    }
+
+    lockers.forEach(locker => {
+        const position = new kakao.maps.LatLng(locker.lat, locker.lng);
+
+        const marker = new kakao.maps.Marker({
+            map: map,
+            position: position,
+            title: locker.name,
+            image: getMarkerImageByColor(locker.congestion.color)
+        });
+
+        const infoWindow = new kakao.maps.InfoWindow({
+            content: `
+                <div style="padding:8px; min-width:240px; line-height:1.6;">
+                    <strong>${locker.name}</strong><br>
+                    혼잡도: ${locker.congestion.label} (${locker.congestion.rate}%)<br>
+                    가장 빠른 회전: ${locker.next_end_info.text}<br>
+                    소형 ${locker.small_available} / 중형 ${locker.medium_available} / 대형 ${locker.large_available}
+                </div>
+            `
+        });
+
+        kakao.maps.event.addListener(marker, "click", function () {
+            infoWindows.forEach(iw => iw.close());
+            infoWindow.open(map, marker);
+            selectedLocker = locker;
+            renderDetail(locker);
+        });
+
+        markers.push(marker);
+        infoWindows.push(infoWindow);
+    });
+}
+
+function sizeToKorean(size) {
+    if (size === "small") return "소형";
+    if (size === "medium") return "중형";
+    if (size === "large") return "대형";
+    return size;
+}
+
+function paymentToKorean(method) {
+    if (method === "card") return "카드";
+    if (method === "cash") return "현금";
+    return "-";
+}
+
+async function updatePricePreview() {
+    const select = document.getElementById("useMinutesSelect");
+    const preview = document.getElementById("pricePreview");
+    if (!select || !preview) return;
+
+    const minutes = select.value;
+    const response = await fetch(`/api/price?minutes=${minutes}`);
+    const result = await response.json();
+
+    preview.innerHTML = `
+        예상 요금: <strong>${result.price.toLocaleString()}원</strong>
+        <br>
+        <span class="sub-text">기본 2시간 3000원 / 추가 30분당 500원</span>
+    `;
+}
+
+function renderReservationSection(locker) {
+    const reservation = locker.reservation;
+
+    if (!reservation) {
+        return `
+            <div class="action-box">
+                <h4>예약 창</h4>
+                <label>예약 크기 선택</label>
+                <select id="reserveSizeSelect">
+                    <option value="small">소형</option>
+                    <option value="medium">중형</option>
+                    <option value="large">대형</option>
+                </select>
+
+                <label>예약 시간</label>
+                <select id="reserveMinutesSelect">
+                    <option value="10">10분</option>
+                </select>
+
+                <button onclick="reserveLocker()">예약하기</button>
+            </div>
+        `;
+    }
+
+    return `
+        <div class="action-box reserved-box">
+            <h4>예약 창</h4>
+            <p><strong>예약 크기:</strong> ${sizeToKorean(reservation.size)}</p>
+            <p><strong>예약 시간:</strong> ${reservation.minutes}분</p>
+            <p><strong>남은 시간:</strong> ${reservation.remaining_display}</p>
+            <p><strong>연장 여부:</strong> ${reservation.extended ? "연장 완료" : "연장 가능"}</p>
+
+            <div class="button-row">
+                <button onclick="extendReservation()">예약 연장</button>
+                <button class="cancel-btn" onclick="cancelReservation()">예약 취소</button>
+            </div>
+        </div>
+    `;
+}
+
+function renderUseSection(locker) {
+    const usage = locker.usage;
+
+    if (!usage) {
+        return `
+            <div class="action-box">
+                <h4>바로 사용 창</h4>
+                <label>사용 크기 선택</label>
+                <select id="useSizeSelect">
+                    <option value="small">소형</option>
+                    <option value="medium">중형</option>
+                    <option value="large">대형</option>
+                </select>
+
+                <label>사용 시간 선택</label>
+                <select id="useMinutesSelect" onchange="updatePricePreview()">
+                    <option value="120">2시간</option>
+                    <option value="150">2시간 30분</option>
+                    <option value="180">3시간</option>
+                    <option value="210">3시간 30분</option>
+                    <option value="240">4시간</option>
+                </select>
+
+                <div id="pricePreview" class="price-preview">
+                    예상 요금: <strong>3,000원</strong>
+                    <br>
+                    <span class="sub-text">기본 2시간 3000원 / 추가 30분당 500원</span>
+                </div>
+
+                <button onclick="startUseLocker()">바로 사용하기</button>
+            </div>
+        `;
+    }
+
+    return `
+        <div class="action-box using-box">
+            <h4>바로 사용 창</h4>
+            <p><strong>사용 크기:</strong> ${sizeToKorean(usage.size)}</p>
+            <p><strong>사용 시간:</strong> ${usage.use_minutes}분</p>
+            <p><strong>남은 시간:</strong> ${usage.remaining_display}</p>
+            <p><strong>결제 상태:</strong> ${usage.paid ? "결제 완료" : "미결제"}</p>
+            <p><strong>결제 수단:</strong> ${paymentToKorean(usage.payment_method)}</p>
+            <p><strong>잠금 상태:</strong> ${usage.unlock_status === "unlocked" ? "잠금 해제됨" : "잠금 상태"}</p>
+            <p><strong>결제 예정 금액:</strong> ${usage.price.toLocaleString()}원</p>
+
+            <div class="button-row">
+                <button class="cancel-btn" onclick="cancelUseLocker()">사용 종료</button>
+            </div>
+        </div>
+    `;
+}
+
+function renderPaymentSection(locker) {
+    return `
+        <div class="action-box">
+            <h4>결제 창</h4>
+            <label>결제 대상</label>
+            <select id="paymentTargetSelect">
+                <option value="usage">바로 사용</option>
+                <option value="reservation">예약</option>
+            </select>
+
+            <label>결제 방식</label>
+            <select id="paymentMethodSelect">
+                <option value="card">카드</option>
+                <option value="cash">현금</option>
+            </select>
+
+            <button onclick="payLocker()">결제하기</button>
+        </div>
+    `;
+}
+
+function renderUnlockSection(locker) {
+    return `
+        <div class="action-box">
+            <h4>원격 잠금 해제 창</h4>
+            <label>잠금 해제 대상</label>
+            <select id="unlockTargetSelect">
+                <option value="usage">바로 사용</option>
+                <option value="reservation">예약</option>
+            </select>
+
+            <button class="unlock-btn" onclick="unlockLocker()">원격 잠금 해제</button>
+        </div>
+    `;
+}
+
+function renderDetail(locker) {
+    clearInterval(stateTimer);
+
+    const size = document.getElementById("sizeSelect").value;
+    const selectedAvailable = locker[`${size}_available`] || 0;
+
+    document.getElementById("detailBox").innerHTML = `
+        <div class="locker-card">
+            <h3>${locker.name}</h3>
+            <p><strong>상세 위치:</strong> ${locker.detail_name || "-"}</p>
+            <p><strong>주소:</strong> ${locker.address || "-"}</p>
+            <p><strong>지역:</strong> ${locker.region || "-"} ${locker.district || ""}</p>
+            <p><strong>현재 혼잡도:</strong> ${locker.congestion.label} (${locker.congestion.rate}%)</p>
+            <p><strong>가장 빠른 회전:</strong> ${locker.next_end_info.text}</p>
+            <p><strong>전체 칸 수:</strong> ${locker.total_count}</p>
+            <p><strong>현재 사용 가능 총합:</strong> ${locker.available_total}</p>
+            <p><strong>소형 가능:</strong> ${locker.small_available}칸</p>
+            <p><strong>중형 가능:</strong> ${locker.medium_available}칸</p>
+            <p><strong>대형 가능:</strong> ${locker.large_available}칸</p>
+            <p><strong>기본 선택 ${sizeToKorean(size)} 가능 칸:</strong> ${selectedAvailable}칸</p>
+            <p><strong>운영시간:</strong> ${locker.wkdy_begin || "-"} ~ ${locker.wkdy_end || "-"}</p>
+            <p><strong>문의:</strong> ${locker.contact || "-"}</p>
+
+            ${renderReservationSection(locker)}
+            ${renderUseSection(locker)}
+            ${renderPaymentSection(locker)}
+            ${renderUnlockSection(locker)}
+        </div>
+    `;
+
+    syncDefaultSizeSelections();
+    updatePricePreview();
+    startStateUpdaterIfNeeded(locker);
+}
+
+function syncDefaultSizeSelections() {
+    const defaultSize = document.getElementById("sizeSelect").value;
+    const reserveSelect = document.getElementById("reserveSizeSelect");
+    const useSelect = document.getElementById("useSizeSelect");
+
+    if (reserveSelect) reserveSelect.value = defaultSize;
+    if (useSelect) useSelect.value = defaultSize;
+}
+
+function startStateUpdaterIfNeeded(locker) {
+    if (locker.reservation || locker.usage) {
+        stateTimer = setInterval(async () => {
+            await loadLockers();
+        }, 1000);
+    }
+}
+
+async function reserveLocker() {
+    if (!selectedLocker) {
+        alert("보관함을 먼저 선택하세요.");
+        return;
+    }
+
+    const size = document.getElementById("reserveSizeSelect").value;
+    const minutes = document.getElementById("reserveMinutesSelect").value;
+
+    try {
+        const response = await fetch("/api/reserve", {
+            method: "POST",
+            headers: {"Content-Type": "application/json"},
+            body: JSON.stringify({
+                locker_id: selectedLocker.id,
+                size: size,
+                minutes: Number(minutes)
+            })
+        });
+
+        const result = await response.json();
+        alert(result.message);
+
+        if (result.success) {
+            await loadLockers();
+        }
+    } catch (error) {
+        console.error(error);
+        alert("예약 처리 중 오류가 발생했습니다.");
+    }
+}
+
+async function extendReservation() {
+    if (!selectedLocker) {
+        alert("보관함을 먼저 선택하세요.");
+        return;
+    }
+
+    try {
+        const response = await fetch("/api/reserve/extend", {
+            method: "POST",
+            headers: {"Content-Type": "application/json"},
+            body: JSON.stringify({
+                locker_id: selectedLocker.id
+            })
+        });
+
+        const result = await response.json();
+        alert(result.message);
+
+        if (result.success) {
+            await loadLockers();
+        }
+    } catch (error) {
+        console.error(error);
+        alert("예약 연장 중 오류가 발생했습니다.");
+    }
+}
+
+async function cancelReservation() {
+    if (!selectedLocker) {
+        alert("보관함을 먼저 선택하세요.");
+        return;
+    }
+
+    try {
+        const response = await fetch("/api/reserve/cancel", {
+            method: "POST",
+            headers: {"Content-Type": "application/json"},
+            body: JSON.stringify({
+                locker_id: selectedLocker.id
+            })
+        });
+
+        const result = await response.json();
+        alert(result.message);
+
+        if (result.success) {
+            await loadLockers();
+        }
+    } catch (error) {
+        console.error(error);
+        alert("예약 취소 중 오류가 발생했습니다.");
+    }
+}
+
+async function startUseLocker() {
+    if (!selectedLocker) {
+        alert("보관함을 먼저 선택하세요.");
+        return;
+    }
+
+    const size = document.getElementById("useSizeSelect").value;
+    const useMinutes = document.getElementById("useMinutesSelect").value;
+
+    try {
+        const response = await fetch("/api/use/start", {
+            method: "POST",
+            headers: {"Content-Type": "application/json"},
+            body: JSON.stringify({
+                locker_id: selectedLocker.id,
+                size: size,
+                use_minutes: Number(useMinutes)
+            })
+        });
+
+        const result = await response.json();
+        alert(result.message);
+
+        if (result.success) {
+            await loadLockers();
+        }
+    } catch (error) {
+        console.error(error);
+        alert("바로 사용 시작 중 오류가 발생했습니다.");
+    }
+}
+
+async function cancelUseLocker() {
+    if (!selectedLocker) {
+        alert("보관함을 먼저 선택하세요.");
+        return;
+    }
+
+    try {
+        const response = await fetch("/api/use/cancel", {
+            method: "POST",
+            headers: {"Content-Type": "application/json"},
+            body: JSON.stringify({
+                locker_id: selectedLocker.id
+            })
+        });
+
+        const result = await response.json();
+        alert(result.message);
+
+        if (result.success) {
+            await loadLockers();
+        }
+    } catch (error) {
+        console.error(error);
+        alert("사용 종료 중 오류가 발생했습니다.");
+    }
+}
+
+async function payLocker() {
+    if (!selectedLocker) {
+        alert("보관함을 먼저 선택하세요.");
+        return;
+    }
+
+    const paymentMethod = document.getElementById("paymentMethodSelect").value;
+    const targetType = document.getElementById("paymentTargetSelect").value;
+
+    try {
+        const response = await fetch("/api/pay", {
+            method: "POST",
+            headers: {"Content-Type": "application/json"},
+            body: JSON.stringify({
+                locker_id: selectedLocker.id,
+                payment_method: paymentMethod,
+                target_type: targetType
+            })
+        });
+
+        const result = await response.json();
+        alert(result.message);
+
+        if (result.success) {
+            await loadLockers();
+        }
+    } catch (error) {
+        console.error(error);
+        alert("결제 처리 중 오류가 발생했습니다.");
+    }
+}
+
+async function unlockLocker() {
+    if (!selectedLocker) {
+        alert("보관함을 먼저 선택하세요.");
+        return;
+    }
+
+    const targetType = document.getElementById("unlockTargetSelect").value;
+
+    try {
+        const response = await fetch("/api/unlock", {
+            method: "POST",
+            headers: {"Content-Type": "application/json"},
+            body: JSON.stringify({
+                locker_id: selectedLocker.id,
+                target_type: targetType
+            })
+        });
+
+        const result = await response.json();
+        alert(result.message);
+
+        if (result.success) {
+            await loadLockers();
+        }
+    } catch (error) {
+        console.error(error);
+        alert("원격 잠금 해제 중 오류가 발생했습니다.");
+    }
+}
+
+function showMyLocation(lat, lng) {
+    const myPosition = new kakao.maps.LatLng(lat, lng);
+
+    if (userMarker) userMarker.setMap(null);
+    if (userCircle) userCircle.setMap(null);
+
+    userMarker = new kakao.maps.Marker({
+        map: map,
+        position: myPosition,
+        title: "내 위치"
+    });
+
+    userCircle = new kakao.maps.Circle({
+        center: myPosition,
+        radius: 1000,
+        strokeWeight: 2,
+        strokeColor: "#2563eb",
+        strokeOpacity: 0.8,
+        fillColor: "#2563eb",
+        fillOpacity: 0.12
+    });
+
+    userCircle.setMap(map);
+    map.setCenter(myPosition);
+    map.setLevel(5);
+}
+
+function findMyLocation() {
+    if (!navigator.geolocation) {
+        alert("위치 정보를 지원하지 않습니다.");
+        return;
+    }
+
+    navigator.geolocation.getCurrentPosition(
+        function(position) {
+            const lat = position.coords.latitude;
+            const lng = position.coords.longitude;
+            showMyLocation(lat, lng);
+        },
+        function(error) {
+            console.error(error);
+            alert("위치 정보를 가져오지 못했습니다.");
+        },
+        {
+            enableHighAccuracy: true,
+            timeout: 10000,
+            maximumAge: 0
+        }
+    );
+}
+
+document.getElementById("findMeBtn").addEventListener("click", findMyLocation);
+
+document.getElementById("reloadBtn").addEventListener("click", async function () {
+    await loadLockers();
+});
+
+document.getElementById("sizeSelect").addEventListener("change", function () {
+    if (selectedLocker) {
+        renderDetail(selectedLocker);
+    }
+});
+
+window.onload = initMap;
+</script>
 </body>
 </html>
