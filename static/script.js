@@ -290,7 +290,7 @@ function renderList(lockers, focusLockerId = null) {
         <span class="chip chip-gray">대형 ${Number(locker.large_available || 0)}</span>
       </div>
       <p style="margin-top:10px;color:#6b7280;line-height:1.6;">${escapeHtml(locker.address || '')}</p>
-      <button class="action-btn" onclick='openModal(${JSON.stringify(locker)})'>보관소 사용하기</button>
+      <button class="action-btn" data-locker-id="${escapeHtml(locker.id)}" type="button">보관소 사용하기</button>
     </div>
   `).join('');
 }
@@ -782,6 +782,22 @@ function bindEvents() {
     }
   });
 
+  if (els.lockerList) {
+    els.lockerList.addEventListener('click', (e) => {
+      const button = e.target.closest('.action-btn');
+      if (!button) return;
+
+      const lockerId = button.dataset.lockerId;
+      const locker = lockersCache.find((item) => String(item.id) === String(lockerId));
+
+      if (locker) {
+        openModal(locker);
+      } else {
+        showToast('보관소 정보를 찾지 못했습니다.');
+      }
+    });
+  }
+
   window.addEventListener('resize', relayoutMap);
 
   const modalTime = document.getElementById('modalTime');
@@ -793,30 +809,6 @@ function bindEvents() {
   if (useType) {
     useType.addEventListener('change', updateModalByUseType);
   }
-}
-
-function updateModalByUseType() {
-  const useType = document.getElementById('useType')?.value || 'now';
-  const paymentActions = document.getElementById('paymentActions');
-  const reserveActions = document.getElementById('reserveActions');
-  const payMethod = document.getElementById('payMethod');
-  const modalTime = document.getElementById('modalTime');
-
-  if (useType === 'reserve') {
-    reservationMode = true;
-    if (paymentActions) paymentActions.classList.add('hidden-field');
-    if (reserveActions) reserveActions.classList.remove('hidden-field');
-    if (payMethod) payMethod.disabled = true;
-    if (modalTime) modalTime.disabled = true;
-  } else {
-    reservationMode = false;
-    if (paymentActions) paymentActions.classList.remove('hidden-field');
-    if (reserveActions) reserveActions.classList.add('hidden-field');
-    if (payMethod) payMethod.disabled = false;
-    if (modalTime) modalTime.disabled = false;
-  }
-
-  calculatePrice();
 }
 
 function bootApp() {
